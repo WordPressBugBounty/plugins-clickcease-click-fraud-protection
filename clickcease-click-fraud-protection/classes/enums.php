@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 abstract class ErrorCodes
 {
     const ERROR = 2000;

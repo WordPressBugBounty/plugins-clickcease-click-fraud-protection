@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 class CCCoreClient
 {
     const CLASSIFICATION_TIMEOUT_SECONDS = 5;

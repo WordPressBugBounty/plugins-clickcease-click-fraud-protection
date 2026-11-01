@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 /**
  * Reads the ['status' => int, 'body' => string] result of a CCCoreClient call. Status 0 means
  * the request never completed, and body then carries the transport error message.

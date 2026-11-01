@@ -4,7 +4,7 @@ Tags: fraud protection, bot protection, website protection, click fraud, clickce
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 3.3.0
+Stable tag: 3.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,8 +28,14 @@ You will need an active ClickCease subscription to use this WordPress plugin.
 **Lead Shield form validation.** Validate leads from Gravity Forms, WPForms and Contact Form 7. Choose the forms to protect in your ClickCease dashboard; verdicts are added to Gravity Forms and WPForms entries and shown in the dashboard for all three.
 
 == External services ==
-On sites connected to a ClickCease 2.0 account, the plugin sends Gravity Forms, WPForms and Contact Form 7 submissions (email address, phone number, form identifiers and the ClickCease visit identifier) to CHEQ for lead validation, and the list of form names so you can choose which forms to protect. Submissions of unprotected forms are discarded. No form data is sent from other sites.
-Provided by CHEQ, the company behind ClickCease: [Terms of Service](https://www.clickcease.com/tos.html), [Privacy Policy](https://cheq.ai/privacy-policy/).
+The plugin uses services provided by CHEQ, the company behind ClickCease ([Terms of Service](https://www.clickcease.com/tos.html), [Privacy Policy](https://cheq.ai/privacy-policy/)):
+
+* Bot detection: when Bot Zapping is active, each visitor page load sends the visitor's IP address, page URL, browser headers and the CHEQ cookie, to decide whether to block the visit.
+* CHEQ tag and ClickCease tracking: scripts loaded in the visitor's browser to detect invalid traffic and click fraud. ClickCease tracking can be turned off in the plugin settings.
+* Account and diagnostics: your ClickCease keys are verified, and the plugin's status, version, site domain and logs (including visitor IP addresses) are sent to support your installation.
+* Lead Shield: on sites connected to a ClickCease 2.0 account with Lead Shield, Gravity Forms, WPForms and Contact Form 7 submissions (email address, phone number, form identifiers and the ClickCease visit identifier) and the list of form names are sent to CHEQ. Only the forms you choose in the dashboard are validated; other submissions are discarded.
+
+The plugin settings page uses Mixpanel for usage analytics, linked to your ClickCease client ID ([Terms of Use](https://mixpanel.com/legal/terms-of-use/), [Privacy Policy](https://mixpanel.com/legal/privacy-policy/)).
 
 == Installation ==
 1. Install the plugin from the WordPress Plugin Directory or upload it manually.
@@ -51,6 +57,10 @@ Secure your ad campaigns and website from malicious bots and competitors with Cl
 You will need to sign up for a ClickCease subscription at ClickCease.com. Our free 7 day trial allows you to get started blocking bad traffic.
 
 == Changelog ==
+
+= 3.3.1
+* Security: the public validation request can no longer turn off server-side protection.
+* Improvement: code updates for the WordPress Plugin Check.
 
 = 3.3.0
 * New: Lead Shield form validation for Gravity Forms, WPForms and Contact Form 7, managed from the ClickCease dashboard.

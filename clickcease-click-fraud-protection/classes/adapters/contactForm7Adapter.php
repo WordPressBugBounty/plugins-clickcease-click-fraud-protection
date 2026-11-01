@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 require_once clickcease_plugin_PLUGIN_PATH . 'classes/adapters/formGuardAdapter.php';
 
 class ContactForm7Adapter extends FormGuardAdapter

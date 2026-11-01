@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 require_once clickcease_plugin_PLUGIN_PATH . 'classes/adapters/formGuardAdapter.php';
 
 class WPFormsAdapter extends FormGuardAdapter
@@ -31,7 +35,7 @@ class WPFormsAdapter extends FormGuardAdapter
 
     public function add_request_id_field()
     {
-        echo $this->request_id_field_html();
+        echo wp_kses($this->request_id_field_html(), ['input' => ['type' => [], 'name' => [], 'value' => []]]);
     }
 
     public function list_forms()

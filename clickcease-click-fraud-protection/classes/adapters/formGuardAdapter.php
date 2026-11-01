@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 abstract class FormGuardAdapter
 {
     const HOOK_PRIORITY = 10;

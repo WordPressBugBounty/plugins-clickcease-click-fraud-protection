@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 class LogService
 {
     public static function log($logger, $required_action, $version, $isInvalid, $threatType, $request_id, $risk_score = null, $set_cookie = null, $errorCode = 0, $msg = "")
@@ -11,7 +15,7 @@ class LogService
 
         //we dont want to send logs from users who arent botzapping.
         if ($clickcease_api_key || $clickcease_domain_key || $secret_key || $botzappingAuth) {
-            $log_message = "[" . date("d/m/Y-H:i:s") . "] - " . $logger . "\n";
+            $log_message = "[" . gmdate("d/m/Y-H:i:s") . "] - " . $logger . "\n";
             $log_message .= $required_action . "\n";
             $log_message .= "\tVersion: " . $version . "\n";
             $log_message .= "\tisInvalid: " . $isInvalid . "\n";

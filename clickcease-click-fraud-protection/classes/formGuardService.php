@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 class FormGuardService
 {
     const ADAPTER_CLASSES = [
@@ -95,10 +99,11 @@ class FormGuardService
     // The form field filled by the CHEQ tag, else the cookie set by the server-side RTI check
     private static function read_request_id()
     {
-        $posted = isset($_POST[FormGuardAdapter::REQUEST_ID_FIELD]) ? $_POST[FormGuardAdapter::REQUEST_ID_FIELD] : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the form plugin owns the submission and its nonce
+        $posted = isset($_POST[FormGuardAdapter::REQUEST_ID_FIELD]) ? sanitize_text_field(wp_unslash($_POST[FormGuardAdapter::REQUEST_ID_FIELD])) : '';
         $request_id = self::to_trimmed_string($posted) !== '' ? $posted : Utils::getCookieVariable(Cookies::CHEQ_RTI);
 
-        return sanitize_text_field(wp_unslash(self::to_trimmed_string($request_id)));
+        return sanitize_text_field(self::to_trimmed_string($request_id));
     }
 
     public static function classify_and_schedule_sync()

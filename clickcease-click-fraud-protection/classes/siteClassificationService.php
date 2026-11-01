@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 class SiteClassificationService
 {
     const CLASSIFICATION_OPTION = 'cc_form_guard_site_classification';

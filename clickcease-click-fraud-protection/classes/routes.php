@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 /**
  * This file will create Custom Rest API End Points.
  */
@@ -54,14 +58,14 @@ class WP_Rest_Route
     public function save_settings()
     {
         if ($this->has_permission('save_settings')) {
-            $deactivate = sanitize_text_field($_POST['deactivate']);
+            $deactivate = $this->post_field('deactivate');
             $res = Utils::getHttpSuccessResponse();
 
             if (empty($deactivate) || $deactivate === "undefined") {
                 $formService = new FormService();
-                $tag_hash_key = sanitize_text_field($_POST['domainKey']);
-                $secret_key = sanitize_text_field($_POST['secretKey']);
-                $api_key = sanitize_text_field($_POST['authKey']);
+                $tag_hash_key = $this->post_field('domainKey');
+                $secret_key = $this->post_field('secretKey');
+                $api_key = $this->post_field('authKey');
                 $validAuth = true;
                 $formService->validateDomainKey($tag_hash_key);
                 $clientId = $formService->validateBotzappingAuth($api_key, $tag_hash_key, $secret_key,'save_settings');
@@ -99,7 +103,7 @@ class WP_Rest_Route
                 SiteClassificationService::clear_classification();
             }
 
-            echo $res;
+            echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON built by Utils with json_encode
         }
 
         wp_die();
@@ -108,7 +112,7 @@ class WP_Rest_Route
     public function updateInstallClickFraud()
     {
         if ($this->has_permission('updateInstallClickFraud')) {
-            $installClickFraud = sanitize_text_field($_POST['installClickFraud']);
+            $installClickFraud = $this->post_field('installClickFraud');
             $installClickFraud = filter_var($installClickFraud, FILTER_VALIDATE_BOOLEAN);
             update_option('clickcease_remove_tracking', !$installClickFraud);
             $this->send_json_response(200, 'Click fraud settings updated');
@@ -121,8 +125,9 @@ class WP_Rest_Route
 
     public function update_whitelist()
     {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- has_permission() checks the nonce first
         if ($this->has_permission('update_whitelist') && isset($_POST['whitelist'])) {
-            $whitelist = array_map('sanitize_text_field', explode(',', $_POST['whitelist']));
+            $whitelist = array_map('sanitize_text_field', explode(',', $this->post_field('whitelist')));
             $validatedIPs = array_filter($whitelist, [$this, 'validateIP']);
 
             if (count($validatedIPs) <= CC_MAX_IPS) {
@@ -154,7 +159,16 @@ class WP_Rest_Route
 
     private function has_permission($action_name)
     {
-        return isset($_POST['nonce']) && wp_verify_nonce($_POST['nonce'], $action_name) && current_user_can('manage_options');
+        $nonce = $this->post_field('nonce');
+
+        return $nonce !== '' && wp_verify_nonce($nonce, $action_name) && current_user_can('manage_options');
+    }
+
+    // Callers check the nonce with has_permission() before they act on the value
+    private function post_field($name)
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        return isset($_POST[$name]) ? sanitize_text_field(wp_unslash($_POST[$name])) : '';
     }
 }
 

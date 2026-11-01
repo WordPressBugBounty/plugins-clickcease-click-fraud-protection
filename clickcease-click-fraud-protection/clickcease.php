@@ -1,19 +1,21 @@
 <?php
 /*
- * Plugin Name: Clickcease - Click Fraud Protection
+ * Plugin Name: ClickCease Click Fraud Protection
  * Description: Plugin adds the ClickCease click fraud protection code.
- * Version: 3.3.0
+ * Version: 3.3.1
  * Requires at least: 5.6
  * Requires PHP: 5.6
  * Author: ClickCease
  * Author URI: https://www.clickcease.com
+ * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
 
 if (!defined('ABSPATH')) {
     die();
 }
 
-define('clickcease_plugin_VERSION', '3.3.0');
+define('clickcease_plugin_VERSION', '3.3.1');
 define('clickcease_plugin_PLUGIN_PATH', plugin_dir_path(__FILE__));
 define('clickcease_plugin_PLUGIN_URL', plugin_dir_url(__FILE__));
 
@@ -28,6 +30,8 @@ register_deactivation_hook(__FILE__,  ['WP_clickcease_plugin', 'deactivate_plugi
 register_uninstall_hook(__FILE__, ['WP_clickcease_plugin', 'uninstall_plugin']);
 
 const CC_PLUGIN_PAGE = 'clickcease-plugin-options';
+const CC_STATS_SCRIPT = 'clickcease-stats';
+const CC_TAG_SCRIPT = 'clickcease-tag';
 
 /**
  * Provide settings fields
@@ -45,6 +49,7 @@ class WP_clickcease_plugin
 
         if (!current_user_can('manage_options')) {
             add_action('wp_enqueue_scripts', [$this, 'add_stats_script'], -998);
+            add_filter('script_loader_tag', [$this, 'add_script_attributes'], 10, 2);
             $client_ip = Utils::get_the_user_ip();
 
             if (!$client_ip || !in_array($client_ip, $whitelist)) {
@@ -103,6 +108,7 @@ class WP_clickcease_plugin
     public function clickcease_server_validation()
     {
         $rtiService = new RTI_Service();
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- visitor URL parameter, no nonce possible
         if (isset($_GET["clickcease"]) && $_GET["clickcease"] == "valid") {
             return;
         }
@@ -117,9 +123,15 @@ class WP_clickcease_plugin
         $invalid_secret = get_option('cheq_invalid_secret', '');
         $is_monitoring = get_option('monitoring', false);
 
+        // RTI is skipped while the flag is set, so nothing here would clear it; retry hourly
+        if ($invalid_secret && $this->send_interval('cc_invalid_secret_retry_date', '1 hours')) {
+            $invalid_secret = false;
+        }
+
         $this->check_keys($rtiService, $secret_key, $clickcease_api_key, $clickcease_domain_key);
         if ($clickcease_api_key && $clickcease_domain_key && $botzappingAuth && $secret_key && !$invalid_secret) {
             $validated = $rtiService->auth_with_rti($clickcease_api_key, $current_page, 'page_load', $clickcease_domain_key);
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- visitor URL parameter, no nonce possible
             if (!$is_monitoring && (!$validated['is_valid'] || (isset($_GET["clickcease"]) && ($_GET["clickcease"] == "block" || $_GET["clickcease"] == "clearhtml")))) {
                 LogService::log(
                     "Server",
@@ -144,7 +156,7 @@ class WP_clickcease_plugin
                 ",useBotzapping: " .
                 $botzappingAuth .
                 ",secret_key:" .
-                $secret_key .
+                ($secret_key ? 'set' : 'empty') .
                 ",invalid_secret: " .
                 $invalid_secret;
             LogService::log("Server", "", "", "", "", "", "", "", ErrorCodes::NO_KEYS, $logMsg);
@@ -157,7 +169,7 @@ class WP_clickcease_plugin
 
         if ($secret_key && !$new_version_updated) {
             update_option('cc_version_updated', true);
-            $rtiService->auth_with_botzapping($clickcease_api_key, $clickcease_domain_key, $secret_key);
+            $rtiService->auth_with_botzapping($clickcease_api_key, $clickcease_domain_key, $secret_key, 'check_keys');
         }
     }
 
@@ -185,7 +197,7 @@ class WP_clickcease_plugin
 
         if (!$removeClickFraud) { ?>
             <noscript>
-                <a href="<?= Urls::CLICKCEASE ?>" rel="nofollow"><img src="<?= Urls::CLICKCEASE_MONITORING ?>/stats.aspx" alt="Clickcease" /></a>
+                <a href="<?php echo esc_url(Urls::CLICKCEASE); ?>" rel="nofollow"><img src="<?php echo esc_url(Urls::CLICKCEASE_MONITORING . '/stats.aspx'); ?>" alt="Clickcease" /></a>
             </noscript>
         <?php }
 
@@ -196,9 +208,22 @@ class WP_clickcease_plugin
         $baseUrl = $domain . '/ns';
         if ($botzappingAuth && $api_key) { ?>
             <noscript>
-                <iframe src='<?= $baseUrl ?>/<?= $api_key ?>.html?ch=""' width='0' height='0' style='display:none'></iframe>
+                <iframe src='<?php echo esc_url($baseUrl . '/' . $api_key . '.html'); ?>?ch=""' width='0' height='0' style='display:none'></iframe>
             </noscript>
         <?php }
+    }
+
+    public function add_script_attributes($tag, $handle)
+    {
+        if ($handle === CC_STATS_SCRIPT) {
+            return str_replace(' src=', ' async src=', $tag);
+        }
+
+        if ($handle === CC_TAG_SCRIPT) {
+            return str_replace(' src=', " async class='ct_clicktrue' src=", $tag);
+        }
+
+        return $tag;
     }
 
     // Validate request on Ajax
@@ -213,10 +238,10 @@ class WP_clickcease_plugin
     {
         $removeClickFraud = filter_var(get_option('clickcease_remove_tracking'), FILTER_VALIDATE_BOOLEAN);
 
-        if (!$removeClickFraud) { ?>
-            <script async src='<?= Urls::CLICKCEASE ?>/monitor/stat.js'>
-            </script>
-        <?php }
+        if (!$removeClickFraud) {
+            // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- external ClickCease script, URL kept as is
+            wp_enqueue_script(CC_STATS_SCRIPT, Urls::CLICKCEASE . '/monitor/stat.js', [], null, false);
+        }
     }
 
     public function enqueue_custom_scripts()
@@ -225,17 +250,15 @@ class WP_clickcease_plugin
         $botzappingAuth = get_option('clickcease_bot_zapping_authenticated', '');
         $domain = $this->get_active_domain($api_key);
         if ($botzappingAuth && $api_key) {
-            wp_enqueue_script('clickceaseFrontEnd', plugin_dir_url(__FILE__) . 'includes/assets/js/front-end.js', ['jquery'], "1.0");
+            wp_enqueue_script('clickceaseFrontEnd', plugin_dir_url(__FILE__) . 'includes/assets/js/front-end.js', ['jquery'], "1.0", false);
             wp_localize_script('clickceaseFrontEnd', 'ajax_obj', [
                 'cc_nonce' => wp_create_nonce('cc_ajax_nonce'),
                 'ajax_url' => admin_url('admin-ajax.php'),
                 'ajax_action' => 'validate_clickcease_response',
             ]);
             $baseUrl = $domain . '/i';
-        ?>
-
-            <script async src='<?= $baseUrl ?>/<?= $api_key ?>.js' class='ct_clicktrue'></script>
-<?php
+            // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- external CHEQ tag, URL kept as is
+            wp_enqueue_script(CC_TAG_SCRIPT, $baseUrl . '/' . $api_key . '.js', [], null, false);
         } else {
             LogService::log("Server", "", "", "", "", "", "", "", $errorCode = ErrorCodes::SCRIPT_NOT_INSTALLED);
         }
@@ -318,14 +341,14 @@ class WP_clickcease_plugin
         $fetched_data = false;
         $last_send_date = get_option($option_name, '');
         if ($last_send_date) {
-            $next_fetch_date = date("Y-m-d H:i:s", strtotime($last_send_date . ' + ' . $fetch_interval));
-            $date_now = date("Y-m-d H:i:s");
+            $next_fetch_date = gmdate("Y-m-d H:i:s", strtotime($last_send_date . ' UTC + ' . $fetch_interval));
+            $date_now = gmdate("Y-m-d H:i:s");
             if ($date_now >= $next_fetch_date) {
                 $fetched_data = true;
-                update_option($option_name, date("Y-m-d H:i:s"));
+                update_option($option_name, gmdate("Y-m-d H:i:s"));
             }
         } else {
-            update_option($option_name, date("Y-m-d H:i:s"));
+            update_option($option_name, gmdate("Y-m-d H:i:s"));
             $fetched_data = true;
         }
         return $fetched_data;
@@ -420,14 +443,18 @@ class WP_clickcease_plugin
     }
 }
 
-set_error_handler("error_handler");
+// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- reports this plugin's own errors to ClickCease
+set_error_handler("clickcease_error_handler");
 
-function error_handler($errno, $errstr, $errfile, $errline)
+function clickcease_error_handler($errno, $errstr, $errfile, $errline)
 {
-    if (strpos($errfile, clickcease_plugin_PLUGIN_PATH) !== false) {
-        $error_msg = "errorno:" . $errno . ",errstr:" . $errstr . ",errfile:" . $errfile . ",errline:" . $errline;
-        LogService::log("Plugin", "", "", "", "", "", "", "", ErrorCodes::ERROR, $error_msg);
+    // Errors from WordPress, themes and other plugins go to PHP's own handler
+    if (strpos($errfile, clickcease_plugin_PLUGIN_PATH) === false) {
+        return false;
     }
+
+    $error_msg = "errorno:" . $errno . ",errstr:" . $errstr . ",errfile:" . $errfile . ",errline:" . $errline;
+    LogService::log("Plugin", "", "", "", "", "", "", "", ErrorCodes::ERROR, $error_msg);
 
     return true;
 }
@@ -435,7 +462,7 @@ function error_handler($errno, $errstr, $errfile, $errline)
 register_shutdown_function(function () {
     $err = error_get_last();
     if (!is_null($err)) {
-        error_handler("", $err['message'], $err['file'], $err['line']);
+        clickcease_error_handler("", $err['message'], $err['file'], $err['line']);
     }
 });
 

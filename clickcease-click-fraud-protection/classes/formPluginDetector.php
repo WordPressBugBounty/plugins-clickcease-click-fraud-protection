@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+    die();
+}
+
 class FormPluginDetector
 {
     public function get_supported_plugin_types()

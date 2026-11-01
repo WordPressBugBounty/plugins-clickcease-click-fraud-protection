@@ -1,4 +1,9 @@
 <?php
+
+if (!defined('ABSPATH')) {
+    die();
+}
+
 require_once clickcease_plugin_PLUGIN_PATH . 'classes/enums.php';
 
 const BLOCKED_CODES = [
@@ -76,6 +81,10 @@ class RTI_Service
         ];
 
         $apiResponse = wp_remote_post(Urls::BOTZAPPING . '/authorize/plugin', $request);
+
+        // Errors go to the remote log, which must not get the secret
+        unset($data->secretKey);
+        $request['body'] = json_encode($data);
 
         if (is_wp_error($apiResponse)) {
             $error_message = $apiResponse->get_error_message();
@@ -175,6 +184,7 @@ class RTI_Service
         return $res;
     }
 
+    // Public nopriv action: never write site options here
     public function validateRTIClient()
     {
         if (isset($_GET['clickcease']) && $_GET['clickcease'] == 'valid') {
@@ -208,7 +218,8 @@ class RTI_Service
             exit();
         }
 
-        $message = str_replace(' ', '+', $_POST['cheq_hash']);
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- ciphertext, only decrypted and never output
+        $message = str_replace(' ', '+', wp_unslash($_POST['cheq_hash']));
         $ciphering = 'AES-192-CTR';
         $options = 0;
         $iv = substr($message, 0, 16);
@@ -219,21 +230,12 @@ class RTI_Service
 
         $output = explode(":", $decrypted_message);
 
-        if (count($output) > 1 && !is_numeric($output[0])) {
-            update_option('cheq_invalid_secret', true);
-        } else {
-            update_option('cheq_invalid_secret', false);
-        }
-
         $required_action = "";
 
         if (count($output) < 4) {
-            update_option('cheq_invalid_secret', true);
-            $msg = "Secret =" . $secret_key . ",Output=" . print_r($output, true);
-            LogService::log("Front", "", "", "", "", "", "", "", ErrorCodes::INCORRECT_SECRET_KEY, $msg);
+            LogService::log("Front", "", "", "", "", "", "", "", ErrorCodes::INCORRECT_SECRET_KEY);
         } else {
             $is_monitoring = get_option('monitoring', false);
-            update_option('cheq_invalid_secret', false);
             if (!$is_monitoring) {
                 if (intval($output[2]) == 7 || intval($output[2]) == 16) {
                     $required_action = "clearhtml";
