@@ -62,7 +62,7 @@ abstract class AllowedCodes
 
 abstract class Urls
 {
-    const RTI_SERVER_EUROPE = 'https://rti-eu-west-1.cheqzone.com/v1/realtime-interception';
+    const RTI_SERVER_EUROPE = 'https://rti-global.cheqzone.com/v1/realtime-interception';
     const RTI_LOGGER = 'https://rtilogger.production.cheq-platform.com/';
     const BOTZAPPING = 'https://botzapping.eu.cheq-platform.com';
     const CHEQ_TAG = 'obs.sornavellon.com';

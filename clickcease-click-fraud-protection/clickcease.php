@@ -2,7 +2,7 @@
 /*
  * Plugin Name: ClickCease Click Fraud Protection
  * Description: Plugin adds the ClickCease click fraud protection code.
- * Version: 3.3.1
+ * Version: 3.3.2
  * Requires at least: 5.6
  * Requires PHP: 5.6
  * Author: ClickCease
@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
     die();
 }
 
-define('clickcease_plugin_VERSION', '3.3.1');
+define('clickcease_plugin_VERSION', '3.3.2');
 define('clickcease_plugin_PLUGIN_PATH', plugin_dir_path(__FILE__));
 define('clickcease_plugin_PLUGIN_URL', plugin_dir_url(__FILE__));
 

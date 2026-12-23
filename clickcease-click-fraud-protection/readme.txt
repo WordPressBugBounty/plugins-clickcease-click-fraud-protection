@@ -4,7 +4,7 @@ Tags: fraud protection, bot protection, website protection, click fraud, clickce
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 3.3.1
+Stable tag: 3.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,6 +57,9 @@ Secure your ad campaigns and website from malicious bots and competitors with Cl
 You will need to sign up for a ClickCease subscription at ClickCease.com. Our free 7 day trial allows you to get started blocking bad traffic.
 
 == Changelog ==
+
+= 3.3.2
+* Improvement: bot detection requests go to the nearest CHEQ region, so pages load faster on sites hosted outside Europe.
 
 = 3.3.1
 * Security: the public validation request can no longer turn off server-side protection.
